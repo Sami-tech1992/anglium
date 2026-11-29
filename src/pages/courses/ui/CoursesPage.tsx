@@ -1,79 +1,82 @@
 // src/pages/courses/ui/CoursesPage.tsx
-import Grid from '@mui/material/Grid';
+import { useEffect } from 'react';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import CircularProgress from '@mui/material/CircularProgress';
-
-import { useGetCoursesQuery, CourseCard } from '@/entities/course';
-import { CardSkeleton, ErrorState, EmptyState } from '@/shared/ui';
+import { useGetCoursesQuery, DEFAULT_PAGE_SIZE } from '@/entities/course';
 import {
   SearchFilter,
-  selectCourseSearch,
   CourseLevelFilter,
   selectCourseLevel,
+  selectCourseSearch,
+  selectCoursePage,
+  setPage, // <-- Добавили импорт экшена
 } from '@/features/course-filters';
-import { useAppSelector } from '@/shared/lib';
-
-const PAGE_SIZE = 6;
+import { useAppSelector, useAppDispatch } from '@/shared/lib';
+import { CoursesContent } from './components/CoursesContent';
+import { CoursesPagination } from './components/CoursesPagination';
+import { useScrollToTop } from './lib/useScrollToTop';
 
 export function CoursesPage() {
-  // 1. Берем выбранный уровень из Redux
+  const dispatch = useAppDispatch();
   const selectedLevel = useAppSelector(selectCourseLevel);
-  const search = useAppSelector(selectCourseSearch); // <-- Берем поиск из Redux
+  const search = useAppSelector(selectCourseSearch);
+  const page = useAppSelector(selectCoursePage);
 
-  // 2. Передаем его в запрос.
-  // data содержит СТАРЫЙ список, пока грузится новый (благодаря этому нет мигания)
-  const { data, isLoading, isFetching, isError, refetch } = useGetCoursesQuery({
+  const { titleRef, resultsRef } = useScrollToTop<HTMLDivElement>(page);
+
+  const {
+    data: courses,
+    meta,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetCoursesQuery({
     level: selectedLevel,
     search,
+    page,
   });
+
+  // Защита от выхода за пределы диапазона страниц (баг json-server 1.0)
+  useEffect(() => {
+    if (meta && meta.pages > 0 && page > meta.pages) {
+      dispatch(setPage(meta.pages));
+    }
+  }, [meta, page, dispatch]);
 
   return (
     <Box sx={{ py: 2 }}>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" component="h1">
+        <Typography
+          variant="h4"
+          component="h1"
+          ref={titleRef}
+          tabIndex={-1}
+          sx={{ outline: 'none' }}
+        >
           Каталог курсов
         </Typography>
-        {/* Спиннер, который показывается при ЛЮБОМ запросе (включая фоновое обновление) */}
         {isFetching && <CircularProgress size={24} color="primary" />}
       </Stack>
-      <SearchFilter /> {/* <-- Поиск */}
-      <CourseLevelFilter /> {/* <-- Фильтр по уровню */}
-      {/* 3. Скелетоны показываем ТОЛЬКО при первой загрузке (когда данных еще нет) */}
-      {isLoading && <CardSkeleton count={PAGE_SIZE} />}
-      {/* 4. Блок ошибки */}
-      {isError && (
-        <ErrorState
-          onRetry={() => refetch()}
-          message="Не удалось загрузить каталог курсов. Проверьте подключение к интернету."
+
+      <SearchFilter />
+      <CourseLevelFilter />
+
+      <Box ref={resultsRef} sx={{ outline: 'none' }}>
+        <CoursesContent
+          courses={courses}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          isError={isError}
+          refetch={refetch}
+          pageSize={DEFAULT_PAGE_SIZE}
         />
-      )}
-      {/* 5. Пустой результат (когда запрос прошел, но ничего не найдено) */}
-      {!isLoading && !isError && (!data || data.length === 0) && (
-        <EmptyState
-          title="Ничего не найдено"
-          description="По вашему запросу курсов нет. Попробуйте изменить фильтры."
-        />
-      )}
-      {/* 6. Успешная загрузка + фоновое обновление */}
-      {!isLoading && !isError && data && data.length > 0 && (
-        <Box
-          sx={{
-            // Затемнение и блокировка кликов, пока идет фоновое обновление
-            opacity: isFetching ? 0.6 : 1,
-            transition: 'opacity 0.2s ease-in-out',
-            pointerEvents: isFetching ? 'none' : 'auto',
-          }}
-        >
-          <Grid container spacing={3}>
-            {data.map((course) => (
-              <Grid key={course.id} size={{ xs: 12, sm: 6, md: 4 }}>
-                <CourseCard course={course} />
-              </Grid>
-            ))}
-          </Grid>
-        </Box>
+      </Box>
+
+      {!isLoading && !isError && meta && (
+        <CoursesPagination totalPages={meta.pages} />
       )}
     </Box>
   );
