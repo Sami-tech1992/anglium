@@ -1,23 +1,22 @@
 // src/entities/course/index.ts
 
-// API хуки
+// ЭКСПОРТИРУЕМ КАСТОМНЫЙ ХУК (который разворачивает data.data)
+export { useGetCoursesQuery, DEFAULT_PAGE_SIZE } from './api/useGetCourses';
+
+// А остальные хуки оставляем из основного файла
 export {
-  useGetCoursesQuery,
   useGetCourseByIdQuery,
-  useUpdateCourseMutation, // <-- Вот здесь он должен быть!
+  useUpdateCourseMutation,
 } from './api/coursesApi';
 
-// Типы
 export type {
   Course,
   CourseLevel,
+  GetCoursesParams,
+  PaginatedResponse,
   CreateCourseData,
   UpdateCourseData,
-  GetCoursesParams,
 } from './model/typesCourses';
 
-// Константы
 export { COURSE_LEVELS } from './model/typesCourses';
-
-// UI
 export { CourseCard } from './ui/CourseCard';
