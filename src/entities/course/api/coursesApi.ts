@@ -3,19 +3,35 @@ import { baseApi } from '@/shared/api';
 import type {
   Course,
   GetCoursesParams,
+  PaginatedResponse,
   UpdateCourseData,
 } from '@/entities/course/model/typesCourses';
 
 export const coursesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    // 1. Получить список курсов (с поддержкой фильтра по уровню)
-    getCourses: builder.query<Course[], GetCoursesParams | void>({
+    // 1. Меняем тип возвращаемого значения на PaginatedResponse<Course>
+    getCourses: builder.query<
+      PaginatedResponse<Course>,
+      GetCoursesParams | void
+    >({
       query: (params) => {
-        // Если параметров нет или уровень = 'all', не отправляем level на сервер
-        const queryParams: Record<string, string> = {};
+        // 2. Разрешаем и строки, и числа для параметров
+        const queryParams: Record<string, string | number> = {};
 
         if (params?.level && params.level !== 'all') {
           queryParams.level = params.level;
+        }
+
+        const searchTerm = params?.search?.trim();
+        if (searchTerm) {
+          queryParams['title:contains'] = searchTerm;
+        }
+
+        if (params?.page) {
+          queryParams._page = params.page;
+        }
+        if (params?.limit) {
+          queryParams._per_page = params.limit;
         }
 
         return {
@@ -23,24 +39,42 @@ export const coursesApi = baseApi.injectEndpoints({
           params: queryParams,
         };
       },
+      // 3. Используем unknown вместо any и приводим тип
+      transformResponse: (response: unknown): PaginatedResponse<Course> => {
+        const res = response as {
+          data?: Course[];
+          items?: number;
+          pages?: number;
+          first?: number;
+          last?: number;
+          prev?: number | null;
+          next?: number | null;
+        };
+
+        return {
+          data: res.data || [],
+          items: res.items || 0,
+          pages: res.pages || 0,
+          first: res.first || 1,
+          last: res.last || 1,
+          prev: res.prev ?? null,
+          next: res.next ?? null,
+        };
+      },
       providesTags: (result) =>
         result
           ? [
-              // Тег для всего списка
               { type: 'Course', id: 'LIST' },
-              // Теги для каждого курса из ответа
-              ...result.map(({ id }) => ({ type: 'Course' as const, id })),
+              ...result.data.map(({ id }) => ({ type: 'Course' as const, id })),
             ]
           : [{ type: 'Course', id: 'LIST' }],
     }),
 
-    // 2. Получить один курс по ID
     getCourseById: builder.query<Course, string>({
       query: (id) => `/courses/${id}`,
       providesTags: (_result, _error, id) => [{ type: 'Course', id }],
     }),
 
-    // 3. Обновить курс (PATCH)
     updateCourse: builder.mutation<
       Course,
       { id: string; data: UpdateCourseData }
@@ -50,7 +84,6 @@ export const coursesApi = baseApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      // Инвалидируем тег конкретного курса и тег списка (так как поля видны в каталоге)
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Course', id },
         { type: 'Course', id: 'LIST' },
@@ -59,7 +92,6 @@ export const coursesApi = baseApi.injectEndpoints({
   }),
 });
 
-// Экспортируем хуки для использования в компонентах
 export const {
   useGetCoursesQuery,
   useGetCourseByIdQuery,
