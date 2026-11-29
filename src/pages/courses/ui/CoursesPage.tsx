@@ -8,6 +8,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useGetCoursesQuery, CourseCard } from '@/entities/course';
 import { CardSkeleton, ErrorState, EmptyState } from '@/shared/ui';
 import {
+  SearchFilter,
+  selectCourseSearch,
   CourseLevelFilter,
   selectCourseLevel,
 } from '@/features/course-filters';
@@ -18,11 +20,13 @@ const PAGE_SIZE = 6;
 export function CoursesPage() {
   // 1. Берем выбранный уровень из Redux
   const selectedLevel = useAppSelector(selectCourseLevel);
+  const search = useAppSelector(selectCourseSearch); // <-- Берем поиск из Redux
 
   // 2. Передаем его в запрос.
   // data содержит СТАРЫЙ список, пока грузится новый (благодаря этому нет мигания)
   const { data, isLoading, isFetching, isError, refetch } = useGetCoursesQuery({
     level: selectedLevel,
+    search,
   });
 
   return (
@@ -34,13 +38,10 @@ export function CoursesPage() {
         {/* Спиннер, который показывается при ЛЮБОМ запросе (включая фоновое обновление) */}
         {isFetching && <CircularProgress size={24} color="primary" />}
       </Stack>
-
-      {/* Компонент фильтра */}
-      <CourseLevelFilter />
-
+      <SearchFilter /> {/* <-- Поиск */}
+      <CourseLevelFilter /> {/* <-- Фильтр по уровню */}
       {/* 3. Скелетоны показываем ТОЛЬКО при первой загрузке (когда данных еще нет) */}
       {isLoading && <CardSkeleton count={PAGE_SIZE} />}
-
       {/* 4. Блок ошибки */}
       {isError && (
         <ErrorState
@@ -48,7 +49,6 @@ export function CoursesPage() {
           message="Не удалось загрузить каталог курсов. Проверьте подключение к интернету."
         />
       )}
-
       {/* 5. Пустой результат (когда запрос прошел, но ничего не найдено) */}
       {!isLoading && !isError && (!data || data.length === 0) && (
         <EmptyState
@@ -56,7 +56,6 @@ export function CoursesPage() {
           description="По вашему запросу курсов нет. Попробуйте изменить фильтры."
         />
       )}
-
       {/* 6. Успешная загрузка + фоновое обновление */}
       {!isLoading && !isError && data && data.length > 0 && (
         <Box
