@@ -7,3 +7,4 @@ export {
   getHumanReadableError,
 } from './error/errorGuards';
 export type { AppError } from './error/errorGuards';
+export { useDebounce } from './hooks/useDebounce';
