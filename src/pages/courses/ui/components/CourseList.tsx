@@ -13,7 +13,6 @@ export function CourseList({ courses, isFetching }: CourseListProps) {
     <Box
       sx={{
         opacity: isFetching ? 0.6 : 1,
-        transition: 'opacity 0.2s ease-in-out',
         pointerEvents: isFetching ? 'none' : 'auto',
       }}
     >

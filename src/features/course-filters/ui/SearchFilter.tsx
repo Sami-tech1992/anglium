@@ -1,19 +1,44 @@
 // src/features/course-filters/ui/SearchFilter.tsx
+import { useState, useEffect, useRef } from 'react';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import ClearIcon from '@mui/icons-material/Clear';
-import { useDebouncedSearchSync } from '../lib/useDebouncedSearchSync';
-import { useAppDispatch } from '@/shared/lib';
-import { setSearch } from '../model/courseFiltersSlice';
+import { useDebounce } from '@/shared/lib';
+import { useCourseFiltersParams } from '../lib/useCourseFiltersParams';
 
 export function SearchFilter() {
-  const { localSearch, setLocalSearch } = useDebouncedSearchSync();
-  const dispatch = useAppDispatch();
+  const { search, setFilters } = useCourseFiltersParams();
+
+  // Локальное состояние для мгновенного отображения ввода
+  const [localSearch, setLocalSearch] = useState(search);
+  const debouncedSearch = useDebounce(localSearch, 400);
+
+  // Ref для отслеживания предыдущего значения из URL
+  const prevSearchRef = useRef(search);
+
+  // 1. Синхронизация извне (например, при нажатии "Назад" или "Сбросить")
+  useEffect(() => {
+    // Если URL изменился извне (и это не наш собственный ввод)
+    if (search !== prevSearchRef.current) {
+      setLocalSearch(search);
+      prevSearchRef.current = search;
+    }
+  }, [search]);
+
+  // 2. Отправка в URL после debounce
+  useEffect(() => {
+    // Отправляем только если значение реально изменилось
+    if (debouncedSearch !== search) {
+      setFilters({ search: debouncedSearch, page: 1 }, { replace: true });
+      prevSearchRef.current = debouncedSearch; // Запоминаем, что это был наш ввод
+    }
+  }, [debouncedSearch, search, setFilters]);
 
   const handleClear = () => {
     setLocalSearch('');
-    dispatch(setSearch(''));
+    setFilters({ search: '', page: 1 }, { replace: true });
+    prevSearchRef.current = '';
   };
 
   return (
@@ -22,7 +47,7 @@ export function SearchFilter() {
       size="small"
       label="Поиск по названию"
       placeholder="Например, Разговорный"
-      type="search" // <-- 1. Делаем поле поисковым (семантика)
+      type="search"
       value={localSearch}
       onChange={(e) => setLocalSearch(e.target.value)}
       sx={{ mb: 3 }}
@@ -31,12 +56,10 @@ export function SearchFilter() {
           endAdornment: localSearch ? (
             <InputAdornment position="end">
               <IconButton
-                aria-label="Очистить поиск" // <-- 2. Понятный текст для скринридера
+                aria-label="Очистить поиск"
                 onClick={handleClear}
                 edge="end"
                 size="small"
-                // 3. Убеждаемся, что кнопка доступна с клавиатуры (MUI делает это по умолчанию, но явно указываем)
-                tabIndex={0}
               >
                 <ClearIcon fontSize="small" />
               </IconButton>

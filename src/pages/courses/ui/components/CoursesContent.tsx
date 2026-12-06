@@ -9,7 +9,7 @@ interface CoursesContentProps {
   isFetching: boolean;
   isError: boolean;
   refetch: () => void;
-  pageSize: number; // <-- Добавили пропс для размера страницы
+  pageSize: number;
 }
 
 export function CoursesContent({
@@ -20,11 +20,12 @@ export function CoursesContent({
   refetch,
   pageSize,
 }: CoursesContentProps) {
-  // 1. Скелетоны показываем ТОЛЬКО при первой загрузке, и их ровно столько, сколько влезет на страницу
+  // 1. Если первая загрузка
   if (isLoading) {
     return <CardSkeleton count={pageSize} />;
   }
 
+  // 2. Если ошибка
   if (isError) {
     return (
       <ErrorState
@@ -34,6 +35,7 @@ export function CoursesContent({
     );
   }
 
+  // 3. Если пусто
   if (!courses || courses.length === 0) {
     return (
       <EmptyState
@@ -43,7 +45,6 @@ export function CoursesContent({
     );
   }
 
-  // 2. При переходе между страницами старый список остается (благодаря data),
-  // а затемнение и блокировка кликов происходят внутри CourseList через isFetching
+  // 4. Если есть данные
   return <CourseList courses={courses} isFetching={isFetching} />;
 }

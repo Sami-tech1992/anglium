@@ -2,13 +2,11 @@
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import { COURSE_LEVELS, type CourseLevel } from '@/entities/course';
-import { useAppDispatch, useAppSelector } from '@/shared/lib';
-import { setLevel } from '../model/courseFiltersSlice';
-import { selectCourseLevel } from '../model/selectors';
+import { useCourseFiltersParams } from '../lib/useCourseFiltersParams';
 
 export function LevelChips() {
-  const dispatch = useAppDispatch();
-  const currentLevel = useAppSelector(selectCourseLevel);
+  // 1. Берем текущий уровень и функцию обновления из URL
+  const { level: currentLevel, setFilters } = useCourseFiltersParams();
 
   const options = [
     { value: 'all', label: 'Все' },
@@ -16,7 +14,8 @@ export function LevelChips() {
   ];
 
   const handleLevelClick = (level: CourseLevel | 'all') => {
-    dispatch(setLevel(level));
+    // 2. При смене уровня всегда сбрасываем страницу на 1
+    setFilters({ level, page: 1 });
   };
 
   return (
